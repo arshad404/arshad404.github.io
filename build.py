@@ -444,14 +444,14 @@ def render_blog_index(posts: list[dict[str, Any]]) -> str:
 """
 
 
-def update_home_index(posts: list[dict[str, Any]]) -> None:
-    """Inject latest blog entries into index.html between BLOG_LIST markers."""
+def update_home_index(posts: list[dict[str, Any]], limit: int = 3) -> None:
+    """Inject the most recent blog entries into index.html between BLOG_LIST markers."""
     content = INDEX_HTML.read_text(encoding="utf-8")
     if BLOG_START_MARKER not in content or BLOG_END_MARKER not in content:
         raise RuntimeError("Missing BLOG_LIST markers in index.html")
 
     rows = []
-    for p in posts:
+    for p in posts[:limit]:
         rows.append(
             f'          <li>\n'
             f'            <span class="blog-meta">{html.escape(p["date_short"])} · #{html.escape(p["tags"][0])}</span>\n'
