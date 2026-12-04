@@ -1,0 +1,606 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>How GitHub Went Down: The Distributed-System Failure Behind the August 17 Outage — Mohammad Arshad</title>
+  <meta name="description" content="Tracing the cascading capacity failure across HAProxy flow limits, Istio sidecar concurrency, autoscaling, and client retry storms during GitHub&#x27;s 7h47m outage." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500&family=Newsreader:opsz,wght@6..72,400;6..72,500&display=swap" />
+  <link rel="stylesheet" href="../style.css" />
+</head>
+<body>
+  <header class="site-header">
+    <div class="wrap header-row">
+      <a class="brand" href="../">Mohammad Arshad</a>
+      <nav class="site-nav" aria-label="Primary">
+        <a href="../#work">Work</a>
+        <a href="../#skills">Skills</a>
+        <a href="./" class="active">Blogs</a>
+        <a href="../#experience">Experience</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <article>
+      <div class="article-head">
+        <div class="article-meta">
+          <span>Aug 23, 2026</span>
+          <span>·</span>
+          <span>11 min read</span>
+          <span>·</span>
+          <span>/blog/how-github-went-down-august-17-outage.md · <a href="https://blog.stackademic.com/how-github-went-down-the-distributed-system-failure-behind-the-august-17-outage-a50124d491ca" target="_blank" rel="noopener">Originally on Medium ↗</a></span>
+        </div>
+        <h1>How GitHub Went Down: The Distributed-System Failure Behind the August 17 Outage</h1>
+        <div class="article-tags"><a class="article-tag" href="./?tag=distributed-systems">#distributed-systems</a><a class="article-tag" href="./?tag=github">#github</a><a class="article-tag" href="./?tag=technology">#technology</a><a class="article-tag" href="./?tag=high-level-design">#high-level-design</a><a class="article-tag" href="./?tag=programming">#programming</a></div>
+      </div>
+
+      <div class="prose">
+        <p><strong>Watch the video version if you like video explaination and not have premium: </strong><a href="https://youtu.be/Lx3fsmDhXB8" target="_blank" rel="noopener">https://youtu.be/Lx3fsmDhXB8</a></p>
+<p>On August 17, 2026, GitHub experienced a major outage that lasted <strong>7 hours and 47 minutes</strong>.</p>
+<p>GitHub.com, APIs, Issues, Pull Requests, Actions, Git Operations, authentication, and Copilot were all affected. At the peak of the incident, GitHub reported approximately <strong>20% error rates for web and API traffic</strong>, while archive and raw-content downloads reached roughly <strong>50% errors</strong>.</p>
+<p>At first glance, this sounds like another large-scale infrastructure outage.</p>
+<p>But the root cause is much more interesting.</p>
+<p>This wasn’t simply:</p>
+<blockquote><p>“GitHub ran out of servers.”</p></blockquote>
+<p>It was a <strong>capacity and scaling failure that cascaded through multiple layers of infrastructure</strong>, followed by a retry storm that made recovery significantly harder.</p>
+<p>The incident involved:</p>
+<ul><li>Istio sidecar concurrency</li><li>autoscaling</li><li>network capacity</li><li>HAProxy flow limits</li><li>gateway authentication</li><li>regional failover</li><li>client retries</li><li>GitHub Copilot</li></ul>
+<p>Let’s break down what actually happened.</p>
+<h3>First, an important architecture clarification</h3>
+<p>Before discussing the outage, we need to understand where the different components fit.</p>
+<p>GitHub has publicly documented its GLB architecture, including an L4 director layer and an HAProxy-based proxy tier.</p>
+<p>A simplified view of the relevant architecture is:</p>
+<pre><code>INTERNET
+                            │
+                            ▼
+                    GitHub Edge / GLB
+                            │
+                            ▼
+                        HAProxy
+                            │
+                            ▼
+                  Gateway / Backend
+                            │
+                            ▼
+                    Kubernetes workload
+                  ┌─────────────────────┐
+                  │                     │
+                  │  Istio / Envoy      │
+                  │     sidecar         │
+                  │          │          │
+                  │          ▼          │
+                  │     Application     │
+                  │                     │
+                  └─────────────────────┘
+                            │
+                            ▼
+                    Other services</code></pre>
+<p>This diagram is intentionally simplified.</p>
+<p>GitHub does <strong>not</strong> publicly document every hop in its current production topology, so it would be misleading to claim that every GitHub request follows exactly this path.</p>
+<p>The important distinction is that <strong>HAProxy and Istio have different roles</strong>.</p>
+<p>HAProxy belongs to GitHub’s load-balancing/proxy infrastructure.</p>
+<p>Istio’s Envoy sidecar belongs to the service-mesh side of a particular workload.</p>
+<p>The sidecar sits alongside the application inside the workload:</p>
+<pre><code>Kubernetes workload
+┌─────────────────────────────┐
+│                             │
+│   Istio / Envoy             │
+│   sidecar                   │
+│        │                    │
+│        ▼                    │
+│   Application               │
+│                             │
+└─────────────────────────────┘</code></pre>
+<p>That distinction matters when understanding the outage.</p>
+<h3>The first domino: traffic reached a new peak</h3>
+<p>According to GitHub, the outage began when traffic reached a new peak in the Central US environment.</p>
+<p>Normally, this should be handled by autoscaling.</p>
+<p>The basic idea is:</p>
+<pre><code>Traffic increases
+       ↓
+Workload gets busy
+       ↓
+Autoscaler detects load
+       ↓
+More capacity
+       ↓
+System continues serving traffic</code></pre>
+<p>But one of the critical infrastructure components didn’t scale correctly.</p>
+<p>GitHub’s RCA says an <strong>Istio sidecar pod reached its concurrency limit</strong> and failed to autoscale correctly because of a misconfigured policy that watched the host service rather than the sidecar limits.</p>
+<p>This is the key technical detail behind the outage.</p>
+<h3>What does “sidecar reached its concurrency limit” actually mean?</h3>
+<p>An Istio sidecar is essentially a proxy running alongside an application.</p>
+<p>Conceptually:</p>
+<pre><code>Kubernetes Pod
+        ┌───────────────────────────┐
+        │                           │
+Request │  Istio / Envoy            │
+───────►│       proxy               │
+        │          │                │
+        │          ▼                │
+        │      Application          │
+        │                           │
+        └───────────────────────────┘</code></pre>
+<p>The proxy has finite resources.</p>
+<p>One of the important limits is <strong>concurrency</strong>: how much work it can have in flight at once.</p>
+<p>Once that boundary is reached, the proxy can’t simply accept unlimited additional work.</p>
+<p>And this is where things get subtle.</p>
+<p>The application itself doesn’t necessarily have to be CPU-bound.</p>
+<p>You could have something like:</p>
+<pre><code>Application CPU:       40%
+Application memory:    50%</code></pre>
+<pre><code>Istio concurrency:    100%</code></pre>
+<p>From a traditional CPU-based autoscaling perspective, the workload might appear healthy.</p>
+<p>But the actual bottleneck is the sidecar.</p>
+<h3>RPS is not the same as concurrency</h3>
+<p>This distinction is crucial.</p>
+<p>Suppose a service receives:</p>
+<pre><code>100 requests/sec</code></pre>
+<p>and each request takes:</p>
+<pre><code>100 ms</code></pre>
+<p>A rough estimate of concurrent work is:</p>
+<pre><code>100 × 0.1 = 10 concurrent requests</code></pre>
+<p>Now imagine the service becomes slow and requests take:</p>
+<pre><code>5 seconds</code></pre>
+<p>The same traffic rate becomes:</p>
+<pre><code>100 × 5 = 500 concurrent requests</code></pre>
+<p>The request rate didn’t increase.</p>
+<p>But concurrency increased <strong>50×</strong>.</p>
+<p>This is why a service can hit a concurrency limit even when its RPS doesn’t look extraordinary.</p>
+<h3>So did one GitHub pod receive 10,000 requests per second?</h3>
+<p>No.</p>
+<p>The GitHub RCA does <strong>not</strong> say that one pod received 10,000 RPS.</p>
+<p>The large RPS numbers reported later in the incident refer primarily to the <strong>Copilot Token Service retry storm</strong>.</p>
+<p>GitHub says that service normally handled approximately:</p>
+<pre><code>7–9K RPS</code></pre>
+<p>but later reached:</p>
+<pre><code>70–100K RPS</code></pre>
+<p>because of retry amplification.</p>
+<p>That’s a separate phase of the incident. The initial failure was about a sidecar hitting a <strong>concurrency boundary</strong>.</p>
+<h3>The autoscaling problem</h3>
+<p>Now we get to the actual configuration problem.</p>
+<p>Imagine the workload:</p>
+<pre><code>┌───────────────────────────────┐
+│ Pod                           │
+│                               │
+│ Application                   │
+│ CPU: 40%                      │
+│                               │
+│ Istio / Envoy                 │
+│ Concurrency: ██████████ 100%  │
+└───────────────────────────────┘</code></pre>
+<p>The sidecar is full.</p>
+<p>But the auto-scaling policy isn’t correctly watching that capacity boundary.</p>
+<p>GitHub describes the problem as a policy that watched the <strong>host service but not the sidecar limits</strong>.</p>
+<p>So the system effectively had:</p>
+<pre><code>Istio:
+&quot;Capacity exhausted.&quot;
+
+Autoscaler:
+&quot;The metric I&#x27;m watching doesn&#x27;t indicate that
+I need to scale.&quot;</code></pre>
+<p>That is the core scaling mismatch.</p>
+<h3>Why not simply remove the concurrency limit?</h3>
+<p>Because concurrency limits exist for a reason.</p>
+<p>Without some form of protection, an overloaded proxy could accept more and more work:</p>
+<pre><code>Traffic
+   ↓
+Proxy
+   ↓
+More requests
+   ↓
+More memory
+   ↓
+More connections
+   ↓
+More queues
+   ↓
+Resource exhaustion
+   ↓
+Pod crashes</code></pre>
+<p>A concurrency limit can act as a safety boundary.</p>
+<p>The problem is not necessarily:</p>
+<blockquote><p>“There was a concurrency limit.”</p></blockquote>
+<p>The problem is:</p>
+<blockquote><p>“The system’s scaling mechanism didn’t correctly account for that limit.”</p></blockquote>
+<p>That distinction is extremely important.</p>
+<h3>From Istio saturation to network saturation</h3>
+<p>Once the affected infrastructure could no longer absorb traffic normally, capacity pressure spread.</p>
+<p>GitHub says the immediate cause was <strong>network saturation on load balancers in Central US due to a new traffic peak</strong>.</p>
+<p>The simplified chain is:</p>
+<pre><code>Traffic peak
+     ↓
+Istio sidecar reaches concurrency limit
+     ↓
+Autoscaling fails to respond correctly
+     ↓
+Insufficient capacity
+     ↓
+Requests become slower
+     ↓
+More active connections / flows
+     ↓
+Network capacity becomes saturated</code></pre>
+<p>This is an important distributed-systems pattern:</p>
+<blockquote><p>Latency can become a capacity problem.</p></blockquote>
+<h3>Why latency can overload a load balancer</h3>
+<p>Consider a simplified example.</p>
+<p>Suppose you have:</p>
+<pre><code>10,000 requests/sec</code></pre>
+<p>and average request latency is:</p>
+<pre><code>100 ms</code></pre>
+<p>Then:</p>
+<pre><code>10,000 × 0.1
+≈ 1,000 concurrent requests</code></pre>
+<p>Now suppose latency increases to:</p>
+<pre><code>5 seconds</code></pre>
+<p>You get:</p>
+<pre><code>10,000 × 5
+≈ 50,000 concurrent requests</code></pre>
+<p>The incoming RPS is exactly the same.</p>
+<p>But there are now approximately <strong>50× more requests in flight</strong>.</p>
+<p>That means more:</p>
+<ul><li>connections</li><li>flows</li><li>memory</li><li>queues</li><li>sockets</li><li>connection tracking</li></ul>
+<p>and ultimately more pressure on the infrastructure handling those connections.</p>
+<h3>HAProxy enters the picture</h3>
+<p>GitHub’s public engineering material has documented HAProxy as part of its GLB proxy infrastructure.</p>
+<p>In the August 17 RCA, GitHub specifically says that <strong>four HAProxy nodes eventually exhausted their flow limits</strong>.</p>
+<p>So the failure propagated into the load-balancing layer:</p>
+<pre><code>Istio sidecar capacity
+          ↓
+      slower work
+          ↓
+    more active flows
+          ↓
+    network pressure
+          ↓
+       HAProxy
+          ↓
+    flow limit reached</code></pre>
+<p>This is an important distinction:</p>
+<p><strong>HAProxy was not necessarily the original root cause. </strong>It became another saturated resource in the failure chain.</p>
+<h3>Why were four HAProxy nodes enough to cause widespread problems?</h3>
+<p>A distributed system can have enormous total capacity while still having individual nodes reach their own limits.</p>
+<p>Imagine:</p>
+<pre><code>Central US
+HAProxy #1     FULL
+HAProxy #2     FULL
+HAProxy #3     FULL
+HAProxy #4     FULL
+HAProxy #5     healthy
+HAProxy #6     healthy
+HAProxy #7     healthy</code></pre>
+<p>The overall fleet might still have capacity.</p>
+<p>But if the affected nodes are carrying important traffic, their failure can affect a critical path.</p>
+<p>GitHub says these HAProxy flow-limit failures degraded the <strong>gateway authentication path</strong>, causing widespread authentication latency and failures.</p>
+<h3>Authentication turned a local problem into a platform problem</h3>
+<p>Authentication is not just one GitHub feature.</p>
+<p>A large number of GitHub operations depend on it.</p>
+<p>Conceptually:</p>
+<pre><code>                     Authentication
+                           │
+            ┌──────────────┼──────────────┐
+            │              │              │
+            ▼              ▼              ▼
+          GitHub          API           Actions
+            │              │              │
+            ▼              ▼              ▼
+         Issues       Pull Requests    Copilot</code></pre>
+<p>So once the gateway/authentication path became unhealthy, the blast radius expanded significantly.</p>
+<p>GitHub reported impact to:</p>
+<ul><li>Git Operations</li><li>Webhooks</li><li>APIs</li><li>Issues</li><li>Pull Requests</li><li>Actions</li><li>Pages</li><li>Copilot</li><li>SAML/OIDC authentication</li><li>SCIM</li><li>Team Sync</li></ul>
+<p>during the incident.</p>
+<h3>The surprising recovery action</h3>
+<p>GitHub says that <strong>pausing HAProxy on the affected nodes simultaneously produced immediate broad recovery</strong>.</p>
+<p>At first, that sounds counterintuitive.</p>
+<p>Why would removing infrastructure improve availability?</p>
+<p>Because the saturated nodes had become unhealthy capacity.</p>
+<p>Conceptually:</p>
+<pre><code>Before              
+               Load balancing
+                      │
+          ┌───────────┼───────────┐
+          ▼           ▼           ▼
+       HAProxy     HAProxy     HAProxy
+          X           X           ✓
+       saturated   saturated   healthy</code></pre>
+<p>Removing the saturated nodes allows the remaining infrastructure to handle traffic without those nodes continuing to contribute to the failure.</p>
+<p>This is an important reliability principle:</p>
+<blockquote><p>Sometimes the correct action is to remove unhealthy capacity from the traffic path.</p></blockquote>
+<h3>Most services recovered — but the incident wasn’t over</h3>
+<p>GitHub says most services recovered by approximately <strong>16:36 UTC</strong>.</p>
+<p>Actions remained degraded until around <strong>18:03 UTC</strong>, and Copilot Token Service didn’t fully recover until around <strong>21:02 UTC</strong>.</p>
+<p>Why?</p>
+<p>Because a second failure mode appeared during recovery.</p>
+<h3>Traffic was moved to Northern Virginia</h3>
+<p>GitHub moved some failing traffic from Central US to Northern Virginia.</p>
+<p>Initially, that traffic could be served successfully.</p>
+<p>That sounds like the standard regional-failover story:</p>
+<pre><code>Central US
+    │
+    X
+    │
+    ▼
+Northern Virginia
+    │
+    ▼
+Healthy capacity</code></pre>
+<p>But recovery traffic introduced another problem.</p>
+<h3>The retry storm</h3>
+<p>Delayed replies from a single internal endpoint triggered a <strong>latent retry bug in VS Code</strong>.</p>
+<p>A client might behave conceptually like this:</p>
+<pre><code>Request
+   ↓
+Delayed response
+   ↓
+Client assumes failure
+   ↓
+Retry
+   ↓
+Delayed response
+   ↓
+Retry
+   ↓
+Retry</code></pre>
+<p>Now multiply this behavior across a large number of clients.</p>
+<p>The result is a feedback loop:</p>
+<pre><code>Failure
+   ↓
+Retry
+   ↓
+More traffic
+   ↓
+More latency
+   ↓
+More failures
+   ↓
+More retries
+   ↺</code></pre>
+<p>This is a <strong>retry storm</strong>.</p>
+<h3>Copilot traffic increased by roughly 10×</h3>
+<p>GitHub reports that Copilot Token Service traffic increased from approximately:</p>
+<pre><code>7–9K requests/sec</code></pre>
+<p>to:</p>
+<pre><code>70–100K requests/sec</code></pre>
+<p>during the retry storm.</p>
+<p>That’s roughly a <strong>10× amplification</strong>.</p>
+<p>And this is one of the biggest lessons from the incident.</p>
+<p>When a service is already unhealthy, retries can become a traffic generator.</p>
+<p>Instead of helping the system recover, clients can unintentionally prevent recovery.</p>
+<h3>Why GitHub temporarily returned HTTP 403</h3>
+<p>GitHub used two important mitigations during this phase.</p>
+<p>First, they reduced gateway retry behavior.</p>
+<p>Second, they temporarily blocked inbound Copilot Token Service token requests at the load balancers with HTTP 403, then gradually ramped traffic back up per site.</p>
+<p>Why reject requests?</p>
+<p>Because they needed to break the retry loop.</p>
+<p>Instead of:</p>
+<pre><code>failure
+   ↓
+retry
+   ↓
+failure
+   ↓
+retry</code></pre>
+<p>they wanted:</p>
+<pre><code>request
+   ↓
+explicit rejection
+   ↓
+client stops retrying
+   ↓
+traffic decreases
+   ↓
+service recovers</code></pre>
+<p>This is a form of <strong>load shedding</strong>.</p>
+<p>When a system is overloaded, successfully serving every request may not be possible.</p>
+<p>The priority becomes:</p>
+<blockquote><p>Protect the remaining capacity so that the system can recover.</p></blockquote>
+<h3>Retries need to be part of capacity planning</h3>
+<p>Imagine a service receives:</p>
+<pre><code>10,000 RPS</code></pre>
+<p>If 20% of requests fail and clients retry once:</p>
+<pre><code>Original:   10,000
+Retries:     2,000
+------------------
+Total:      12,000 RPS</code></pre>
+<p>The failure itself has increased traffic by 20%.</p>
+<p>Now imagine multiple layers retry:</p>
+<pre><code>Client
+   ↓ retry
+Gateway
+   ↓ retry
+Service
+   ↓ retry
+Dependency</code></pre>
+<p>The amplification can become much larger.</p>
+<p>That’s why production systems need things such as:</p>
+<ul><li>exponential backoff</li><li>jitter</li><li>retry budgets</li><li>retry limits</li><li>deadlines</li><li>circuit breakers</li><li>rate limiting</li><li>load shedding</li></ul>
+<p>GitHub says its post-incident work includes applying consistent retry limits, retry budgets, and variable timeouts across service-to-service interactions.</p>
+<h3>The complete failure chain</h3>
+<p>Putting everything together:</p>
+<pre><code>TRAFFIC PEAK
+                         │
+                         ▼
+              Istio sidecar reaches
+                concurrency limit
+                         │
+                         ▼
+              Autoscaling doesn&#x27;t
+              account for sidecar
+                    capacity
+                         │
+                         ▼
+                Capacity pressure
+                         │
+                         ▼
+                 Network saturation
+                    Central US
+                         │
+                         ▼
+             HAProxy flow limits hit
+                 on 4 nodes
+                         │
+                         ▼
+               Gateway / Auth path
+                    degraded
+                         │
+                         ▼
+             Authentication latency
+                    + failures
+                         │
+                         ▼
+                      RETRIES
+                         │
+                         ▼
+              Internal LB overload</code></pre>
+<p>Then during recovery:</p>
+<pre><code>CENTRAL US FAILURE
+                       │
+                       ▼
+              Traffic moved to
+              Northern Virginia
+                       │
+                       ▼
+              Delayed response
+                       │
+                       ▼
+              VS Code retry bug
+                       │
+                       ▼
+                 Retry storm
+                       │
+                       ▼
+             Copilot Token Service
+               7–9K → 70–100K RPS
+                       │
+                       ▼
+                More overload
+                       │
+                       ▼
+             Recovery delayed</code></pre>
+<p>That is the most useful way to understand the incident.</p>
+<h3>What GitHub says it is fixing</h3>
+<p>GitHub’s official RCA lists several concrete follow-up actions:</p>
+<h3>1. Fix autoscaling</h3>
+<p>Autoscaling policies are being corrected to account for <strong>service-mesh sidecar concurrency and capacity</strong>.</p>
+<h3>2. Audit Istio limits</h3>
+<p>GitHub is auditing Istio request, concurrency, and scaling limits across affected services.</p>
+<h3>3. Fix retry behavior</h3>
+<p>Retry limits and backoff behavior across gateways and clients are being reviewed. GitHub is also addressing the VS Code retry behavior that amplified Copilot traffic.</p>
+<h3>4. Improve load-balancer monitoring</h3>
+<p>GitHub says it is improving load-balancer capacity monitoring and regional failover safeguards.</p>
+<h3>5. Isolate critical systems</h3>
+<p>In its follow-up engineering post, GitHub says it is working to isolate critical systems and remove shared dependencies so that one failure is less likely to cascade into another.</p>
+<h3>The deeper lesson</h3>
+<p>The obvious lesson is:</p>
+<blockquote><p>“GitHub needed more capacity.</p></blockquote>
+<p>And GitHub itself acknowledges that capacity growth was a core issue. Its August 20 follow-up says the outage was fundamentally a capacity failure: critical components were not scaled before demand exceeded capacity.</p>
+<p>But that’s only part of the story.</p>
+<p>The deeper lesson is:</p>
+<blockquote><p>You need to know every capacity boundary in your system and make sure your scaling, routing, and failure-handling mechanisms understand those boundaries</p></blockquote>
+<p>A production system doesn’t just have:</p>
+<pre><code>CPU
+Memory</code></pre>
+<p>It also has:</p>
+<pre><code>Concurrency
+Connections
+Network bandwidth
+Flow limits
+Queues
+File descriptors
+Connection pools
+Downstream capacity
+Retry budgets</code></pre>
+<p>And every one of those can become the bottleneck.</p>
+<h3>The most important lesson: failure should reduce load</h3>
+<p>This is perhaps the biggest SRE lesson from the incident.</p>
+<p>A healthy system behaves like:</p>
+<pre><code>Traffic ↑
+   ↓
+Capacity ↑
+   ↓
+System remains healthy</code></pre>
+<p>A badly behaved overloaded system can look like:</p>
+<pre><code>Traffic ↑
+   ↓
+Capacity reached
+   ↓
+Latency ↑
+   ↓
+Requests timeout
+   ↓
+Retries ↑
+   ↓
+Traffic ↑↑
+   ↓
+Latency ↑↑
+   ↓
+More retries
+   ↺</code></pre>
+<p>That’s a positive feedback loop.</p>
+<p>A resilient system tries to break that loop:</p>
+<pre><code>Overload
+   ↓
+Load shedding
+   ↓
+Retries decrease
+   ↓
+Traffic decreases
+   ↓
+Healthy capacity recovers</code></pre>
+<p>That is why mechanisms such as <strong>backoff, retry budgets, circuit breakers, rate limits, and load shedding</strong> are so important.</p>
+<h3>Final takeaway</h3>
+<p>The August 17 GitHub outage wasn’t caused by a single application server crashing.</p>
+<p>It was a cascading capacity failure:</p>
+<pre><code>Traffic peak
+      ↓
+Istio sidecar concurrency limit
+      ↓
+Autoscaling mismatch
+      ↓
+Insufficient capacity
+      ↓
+Network saturation
+      ↓
+HAProxy flow exhaustion
+      ↓
+Gateway / authentication failures
+      ↓
+Retries
+      ↓
+More load
+      ↓
+Regional recovery
+      ↓
+VS Code retry bug
+      ↓
+Copilot retry storm
+      ↓
+70–100K RPS
+      ↓
+Recovery delayed</code></pre>
+<p>And that’s what makes this outage such a valuable distributed-systems case study.</p>
+<p><strong>The hardest outages aren’t necessarily caused by one component completely failing. They’re caused when individually reasonable components interact badly under pressure.</strong></p>
+<p>An Istio concurrency limit can be a reasonable safety mechanism.</p>
+<p>Autoscaling can be a reasonable way to add capacity.</p>
+<p>HAProxy flow limits can be a reasonable protection against resource exhaustion.</p>
+<p>Retries can be a reasonable way to handle transient failures.</p>
+<p>Regional failover can be a reasonable disaster-recovery strategy.</p>
+<p>But put all of them together without accounting for their interactions, and a small capacity problem can become a cascading failure.</p>
+<p>That’s the real story behind how GitHub went down.</p>
+<h3>Sources</h3>
+<ul><li>Video version: https://youtu.be/Lx3fsmDhXB8</li><li>GitHub Status — August 17, 2026 incident report: https://www.githubstatus.com/incidents/zkxwbgr0cnmx</li><li>GitHub Blog — The August 17 outage, and the work ahead: https://github.blog/news-insights/company-news/the-august-17-outage-and-the-work-ahead/</li></ul>
+<p><a href="https://blog.stackademic.com/how-github-went-down-the-distributed-system-failure-behind-the-august-17-outage-a50124d491ca" target="_blank" rel="noopener">How GitHub Went Down: The Distributed-System Failure Behind the August 17 Outage</a> was originally published in <a href="https://blog.stackademic.com" target="_blank" rel="noopener">Stackademic</a> on Medium, where people are continuing the conversation by highlighting and responding to this story.</p>
+      </div>
+    </article>
+  </main>
+
+  <footer class="wrap site-footer">
+    <a href="./">← All blog posts</a>
+    <a href="../">Back to portfolio</a>
+  </footer>
+</body>
+</html>

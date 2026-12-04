@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Blogs — Mohammad Arshad</title>
+  <meta name="description" content="Technical notes on distributed systems, JVM internals, databases, and ML architectures by Mohammad Arshad." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500&family=Newsreader:opsz,wght@6..72,400;6..72,500&display=swap" />
+  <link rel="stylesheet" href="../style.css" />
+</head>
+<body>
+  <header class="site-header">
+    <div class="wrap header-row">
+      <a class="brand" href="../">Mohammad Arshad</a>
+      <nav class="site-nav" aria-label="Primary">
+        <a href="../#work">Work</a>
+        <a href="../#skills">Skills</a>
+        <a href="./" class="active">Blogs</a>
+        <a href="../#experience">Experience</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <div class="blog-page-head">
+      <h1>Blogs</h1>
+      <p>Engineering notes auto-published from <code>/blog/*.md</code>.</p>
+      <input class="search-input" id="blog-search" type="search" placeholder="Search posts by title or topic…" aria-label="Search blog posts" />
+      <div class="blog-controls" id="tag-filters">
+        <button class="tag-btn active" data-tag="all">All (7)</button><button class="tag-btn" data-tag="machine-learning">#machine-learning</button><button class="tag-btn" data-tag="large-language-models">#large-language-models</button><button class="tag-btn" data-tag="gpt">#gpt</button><button class="tag-btn" data-tag="transformers">#transformers</button><button class="tag-btn" data-tag="llm">#llm</button><button class="tag-btn" data-tag="distributed-systems">#distributed-systems</button><button class="tag-btn" data-tag="github">#github</button><button class="tag-btn" data-tag="technology">#technology</button><button class="tag-btn" data-tag="high-level-design">#high-level-design</button><button class="tag-btn" data-tag="programming">#programming</button><button class="tag-btn" data-tag="java">#java</button><button class="tag-btn" data-tag="jvm">#jvm</button><button class="tag-btn" data-tag="optimization">#optimization</button><button class="tag-btn" data-tag="garbage-collection">#garbage-collection</button>
+      </div>
+    </div>
+
+    <section style="padding: 28px 0 56px;">
+      <ul class="more" id="blog-archive-list">
+        <li data-tags="machine-learning large-language-models gpt transformers llm" data-title="gpt-2 architecture inspection: parameter tensors, decoder blocks, and weight tying"><span class="blog-meta">Nov 2026 · #machine-learning</span><span><a href="gpt-2-architecture-inspection.html">GPT-2 Architecture Inspection: Parameter Tensors, Decoder Blocks, and Weight Tying</a> — Architecture diagrams had given me a high-level picture of GPT-2. I wanted to connect that picture to the actual model loaded in Python: where are its embe…</span></li><li data-tags="distributed-systems github technology high-level-design programming" data-title="how github went down: the distributed-system failure behind the august 17 outage"><span class="blog-meta">Aug 2026 · #distributed-systems</span><span><a href="how-github-went-down-august-17-outage.html">How GitHub Went Down: The Distributed-System Failure Behind the August 17 Outage</a> — Tracing the cascading capacity failure across HAProxy flow limits, Istio sidecar concurrency, autoscaling, and client retry storms during GitHub&#x27;s 7h47m outage.</span></li><li data-tags="java programming jvm optimization garbage-collection" data-title="java streams: what nobody tells you about the hidden cost"><span class="blog-meta">Aug 2026 · #java</span><span><a href="java-streams-hidden-cost.html">Java Streams: What Nobody Tells You About the Hidden Cost</a> — Java Streams were introduced in Java 8 as a clean, functional way to process collections. The marketing was compelling: readable code, lazy evaluation, eas…</span></li><li data-tags="aurora aws software-engineering postgresql data-engineering" data-title="how netflix improved database performance with amazon aurora"><span class="blog-meta">Dec 2025 · #aurora</span><span><a href="netflix-postgres-ec2-to-aurora.html">How Netflix Improved Database Performance with Amazon Aurora</a> — I recently read a LinkedIn post by Gaurav Sen featuring a blog on how Netflix increased its database performance by 75% and reduced costs by 28%.</span></li><li data-tags="ai llm vector-database database agentic-ai" data-title="understanding context and semantics in vector databases"><span class="blog-meta">Dec 2025 · #ai</span><span><a href="agentic-ai-context-and-semantics-in-vector.html">Understanding Context and Semantics in Vector Databases</a> — To understand how a vector (a list of numbers used by AI) works, it is essential to distinguish between Semantics and Context.</span></li><li data-tags="mathematics ai coding search-engines database" data-title="bm25: how search engines rank relevant results"><span class="blog-meta">Jul 2025 · #mathematics</span><span><a href="what-is-bm25-ranking-formula.html">BM25: How Search Engines Rank Relevant Results</a> — When you search for something on Google or Amazon, how does the system decide which result is more relevant? One of the most popular and powerful algorithm…</span></li><li data-tags="java coding database sql programming" data-title="comparing sql join strategies: nested loop, hash join, and merge join"><span class="blog-meta">Jan 2025 · #java</span><span><a href="sql-joins-nested-loop-hash-merge-join.html">Comparing SQL Join Strategies: Nested Loop, Hash Join, and Merge Join</a> — How SQL query optimizers choose between Nested Loop, Hash Join, and Merge Join during parse tree planning, with real execution benchmarks.</span></li>
+      </ul>
+    </section>
+  </main>
+
+  <footer class="wrap site-footer">
+    <a href="../">← Back to portfolio</a>
+    <span>7 posts indexed from /blog/</span>
+  </footer>
+
+  <script>
+    (function () {
+      const buttons = document.querySelectorAll('.tag-btn');
+      const items = document.querySelectorAll('#blog-archive-list li');
+      const search = document.getElementById('blog-search');
+      let activeTag = new URLSearchParams(location.search).get('tag') || 'all';
+
+      function applyFilter() {
+        const q = (search.value || '').trim().toLowerCase();
+        buttons.forEach(b => b.classList.toggle('active', b.dataset.tag === activeTag));
+        items.forEach(li => {
+          const tags = (li.dataset.tags || '').split(' ');
+          const text = li.textContent.toLowerCase();
+          const matchTag = activeTag === 'all' || tags.includes(activeTag);
+          const matchQ = !q || text.includes(q);
+          li.style.display = (matchTag && matchQ) ? '' : 'none';
+        });
+      }
+
+      buttons.forEach(btn => {
+        btn.addEventListener('click', () => {
+          activeTag = btn.dataset.tag;
+          applyFilter();
+        });
+      });
+      search.addEventListener('input', applyFilter);
+      applyFilter();
+    })();
+  </script>
+</body>
+</html>

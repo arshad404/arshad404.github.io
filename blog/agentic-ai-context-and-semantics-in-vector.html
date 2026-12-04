@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Understanding Context and Semantics in Vector Databases — Mohammad Arshad</title>
+  <meta name="description" content="To understand how a vector (a list of numbers used by AI) works, it is essential to distinguish between Semantics and Context." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500&family=Newsreader:opsz,wght@6..72,400;6..72,500&display=swap" />
+  <link rel="stylesheet" href="../style.css" />
+</head>
+<body>
+  <header class="site-header">
+    <div class="wrap header-row">
+      <a class="brand" href="../">Mohammad Arshad</a>
+      <nav class="site-nav" aria-label="Primary">
+        <a href="../#work">Work</a>
+        <a href="../#skills">Skills</a>
+        <a href="./" class="active">Blogs</a>
+        <a href="../#experience">Experience</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <article>
+      <div class="article-head">
+        <div class="article-meta">
+          <span>Dec 04, 2025</span>
+          <span>·</span>
+          <span>4 min read</span>
+          <span>·</span>
+          <span>/blog/agentic-ai-context-and-semantics-in-vector.md · <a href="https://arshad404.medium.com/agentic-ai-what-is-context-and-semantics-in-vector-9c049b901e98" target="_blank" rel="noopener">Originally on Medium ↗</a></span>
+        </div>
+        <h1>Understanding Context and Semantics in Vector Databases</h1>
+        <div class="article-tags"><a class="article-tag" href="./?tag=ai">#ai</a><a class="article-tag" href="./?tag=llm">#llm</a><a class="article-tag" href="./?tag=vector-database">#vector-database</a><a class="article-tag" href="./?tag=database">#database</a><a class="article-tag" href="./?tag=agentic-ai">#agentic-ai</a></div>
+      </div>
+
+      <div class="prose">
+        <h2>Context and Semantics in Vector Databases</h2>
+<p>To understand how a vector (a list of numbers used by AI) works, it is essential to distinguish between Semantics and Context.</p>
+<p>In the world of language and data, these two concepts work together to give words their true value.</p>
+<h3>1. Semantics (The “What”)</h3>
+<p>Semantics refers to the intrinsic meaning of a word or piece of data. It is the definition you would find in a dictionary. It answers the question: “What is this object or concept?”</p>
+<ul><li>Focus: The definition and the properties of the word itself.</li></ul>
+<ul><li>Example: If you see the word “Apple,” the semantics tell you it is a round, edible fruit that grows on trees.</li></ul>
+<h3>2. Context (The “Where” and “When”)</h3>
+<p>Context refers to the surroundings of the word. It includes the words before and after it, the tone, or the situation. Context tells you which “version” of the meaning is being used.</p>
+<ul><li>Focus: The relationship between words.</li></ul>
+<ul><li>Example: If the word “Apple” appears next to words like “iPhone,” “Mac,” and “Tim Cook,” the context changes the meaning from a fruit to a technology company.</li></ul>
+<h3>The “Bank” Example</h3>
+<p>Let’s look at the word “Bank” to see how a vector captures both concepts.</p>
+<p>Imagine two sentences:</p>
+<ul><li>“I went to the bank to deposit my check.”</li></ul>
+<ul><li>“I sat on the river bank to watch the water.”</li></ul>
+<h3>How Semantics and Context work here:</h3>
+<p>Semantics:</p>
+<p>In both sentences, the word is spelled B-A-N-K. If a computer only looked at the spelling (semantics without context), it would treat these two words as exactly the same.</p>
+<p>Context:</p>
+<ul><li>In Sentence 1, the surrounding words are “deposit” and “check.”</li></ul>
+<ul><li>In Sentence 2, the surrounding words are “river” and “water.”</li></ul>
+<h3>How the Vector handles this:</h3>
+<p>A vector (numerical representation) captures this by looking at the neighbors.</p>
+<ul><li>Vector A (Financial Bank): The computer assigns numbers to “Bank” based on its proximity to “money.” It might look mathematically similar to words like “Vault” or “Finance.”</li></ul>
+<ul><li>Vector B (River Bank): The computer assigns numbers to “Bank” based on its proximity to “water.” It might look mathematically similar to words like “Shore” or “Edge.”</li></ul>
+<p>In a high-dimensional vector space (like the image above), the “Financial Bank” would be located far away from the “River Bank,” even though they are spelled the same way. This is how the vector captures the context.</p>
+<h3>Why this matters for Vectors</h3>
+<p>If a vector only captured semantics, AI would be very confused. It wouldn’t know if you wanted to eat a date (fruit) or go on a date (relationship). By capturing context, the vector allows the AI to understand nuance, sarcasm, and multiple meanings, just like a human does.</p>
+<h3>A simple mathematical example of what these vectors might actually look like (e.g., [0.9, 0.1] vs [0.2, 0.8])?</h3>
+<p>Real-world AI models (like GPT) use thousands of dimensions (numbers) for a single word. To make this understandable, we will pretend our AI only understands two dimensions:</p>
+<ul><li>Dimension X: Is it related to Money? (0 = No, 1 = Yes)</li></ul>
+<ul><li>Dimension Y: Is it related to Nature? (0 = No, 1 = Yes)</li></ul>
+<h3>1. Defining the Semantics (The Anchors)</h3>
+<p>First, let’s look at words that have very clear, single meanings (strong semantics). These act as anchors in our vector space.</p>
+<ul><li>“Dollar” is purely financial. It scores high on Money, low on Nature.</li></ul>
+<ul><li>Vector: [0.99, 0.01]</li></ul>
+<ul><li>“Tree” is purely natural. It scores low on Money, high on Nature.</li></ul>
+<ul><li>Vector: [0.01, 0.99]</li></ul>
+<h3>2. Capturing Context (The “Bank” Example)</h3>
+<p>Now we look at the word “Bank”, which changes based on context.</p>
+<p>If the AI reads the sentence “I deposited cash at the bank,” it analyzes the context clues (“deposited”, “cash”) and generates a vector for “Bank” that sits very close to “Dollar.”</p>
+<ul><li>Bank (Financial Context): [0.95, 0.05]</li></ul>
+<p>If the AI reads the sentence “We fished by the bank,” it analyzes the context clues (“fished”) and generates a vector for “Bank” that sits very close to “Tree.”</p>
+<ul><li>Bank (Nature Context): [0.05, 0.95]</li></ul>
+<h3>3. Comparing the Data (The Table)</h3>
+<p>Here is how the computer “sees” these words mathematically:</p>
+<h3>4. Why the Math Matters</h3>
+<p>In math, we calculate the “distance” between these numbers.</p>
+<ul><li>The distance between Bank (Financial) and Dollar is very small (0.95 is close to 0.99). The AI knows they are semantically related in this context.</li></ul>
+<ul><li>The distance between Bank (Financial) and Bank (Nature) is actually huge (0.95 is far from 0.05).</li></ul>
+<p>Even though the word is spelled the same, the vector tells the AI they are mathematically two completely different things.</p>
+<p>Agentic AI :: What is Context and Semantics in Vector? was originally published in Stackademic on Medium, where people are continuing the conversation by highlighting and responding to this story.</p>
+      </div>
+    </article>
+  </main>
+
+  <footer class="wrap site-footer">
+    <a href="./">← All blog posts</a>
+    <a href="../">Back to portfolio</a>
+  </footer>
+</body>
+</html>

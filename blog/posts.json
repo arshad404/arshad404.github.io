@@ -1,0 +1,128 @@
+[
+  {
+    "slug": "gpt-2-architecture-inspection",
+    "filename": "gpt-2-architecture-inspection.md",
+    "title": "GPT-2 Architecture Inspection: Parameter Tensors, Decoder Blocks, and Weight Tying",
+    "tags": [
+      "machine-learning",
+      "large-language-models",
+      "gpt",
+      "transformers",
+      "llm"
+    ],
+    "excerpt": "Architecture diagrams had given me a high-level picture of GPT-2. I wanted to connect that picture to the actual model loaded in Python: where are its embe\u2026",
+    "date_iso": "2026-11-16",
+    "date_short": "Nov 2026",
+    "date_display": "Nov 16, 2026",
+    "reading_minutes": 15,
+    "medium_url": "https://blog.stackademic.com/gpt-2-architecture-inspection-parameter-tensors-decoder-blocks-and-weight-tying-f0fdcc06383f"
+  },
+  {
+    "slug": "how-github-went-down-august-17-outage",
+    "filename": "how-github-went-down-august-17-outage.md",
+    "title": "How GitHub Went Down: The Distributed-System Failure Behind the August 17 Outage",
+    "tags": [
+      "distributed-systems",
+      "github",
+      "technology",
+      "high-level-design",
+      "programming"
+    ],
+    "excerpt": "Tracing the cascading capacity failure across HAProxy flow limits, Istio sidecar concurrency, autoscaling, and client retry storms during GitHub's 7h47m outage.",
+    "date_iso": "2026-08-23",
+    "date_short": "Aug 2026",
+    "date_display": "Aug 23, 2026",
+    "reading_minutes": 11,
+    "medium_url": "https://blog.stackademic.com/how-github-went-down-the-distributed-system-failure-behind-the-august-17-outage-a50124d491ca"
+  },
+  {
+    "slug": "java-streams-hidden-cost",
+    "filename": "java-streams-hidden-cost.md",
+    "title": "Java Streams: What Nobody Tells You About the Hidden Cost",
+    "tags": [
+      "java",
+      "programming",
+      "jvm",
+      "optimization",
+      "garbage-collection"
+    ],
+    "excerpt": "Java Streams were introduced in Java 8 as a clean, functional way to process collections. The marketing was compelling: readable code, lazy evaluation, eas\u2026",
+    "date_iso": "2026-08-06",
+    "date_short": "Aug 2026",
+    "date_display": "Aug 06, 2026",
+    "reading_minutes": 9,
+    "medium_url": "https://arshad404.medium.com/java-streams-what-nobody-tells-you-about-the-hidden-cost-7fab4b3b8fad"
+  },
+  {
+    "slug": "netflix-postgres-ec2-to-aurora",
+    "filename": "netflix-postgres-ec2-to-aurora.md",
+    "title": "How Netflix Improved Database Performance with Amazon Aurora",
+    "tags": [
+      "aurora",
+      "aws",
+      "software-engineering",
+      "postgresql",
+      "data-engineering"
+    ],
+    "excerpt": "I recently read a LinkedIn post by Gaurav Sen featuring a blog on how Netflix increased its database performance by 75% and reduced costs by 28%.",
+    "date_iso": "2025-12-09",
+    "date_short": "Dec 2025",
+    "date_display": "Dec 09, 2025",
+    "reading_minutes": 6,
+    "medium_url": "https://arshad404.medium.com/netflix-made-its-databases-75-faster-by-moving-from-self-managed-postgres-on-ec2-to-amazon-aurora-58470ccccb4f"
+  },
+  {
+    "slug": "agentic-ai-context-and-semantics-in-vector",
+    "filename": "agentic-ai-context-and-semantics-in-vector.md",
+    "title": "Understanding Context and Semantics in Vector Databases",
+    "tags": [
+      "ai",
+      "llm",
+      "vector-database",
+      "database",
+      "agentic-ai"
+    ],
+    "excerpt": "To understand how a vector (a list of numbers used by AI) works, it is essential to distinguish between Semantics and Context.",
+    "date_iso": "2025-12-04",
+    "date_short": "Dec 2025",
+    "date_display": "Dec 04, 2025",
+    "reading_minutes": 4,
+    "medium_url": "https://arshad404.medium.com/agentic-ai-what-is-context-and-semantics-in-vector-9c049b901e98"
+  },
+  {
+    "slug": "what-is-bm25-ranking-formula",
+    "filename": "what-is-bm25-ranking-formula.md",
+    "title": "BM25: How Search Engines Rank Relevant Results",
+    "tags": [
+      "mathematics",
+      "ai",
+      "coding",
+      "search-engines",
+      "database"
+    ],
+    "excerpt": "When you search for something on Google or Amazon, how does the system decide which result is more relevant? One of the most popular and powerful algorithm\u2026",
+    "date_iso": "2025-07-26",
+    "date_short": "Jul 2025",
+    "date_display": "Jul 26, 2025",
+    "reading_minutes": 5,
+    "medium_url": "https://arshad404.medium.com/what-is-bm25-the-ranking-formula-behind-search-engines-c9c79c0a0dbd"
+  },
+  {
+    "slug": "sql-joins-nested-loop-hash-merge-join",
+    "filename": "sql-joins-nested-loop-hash-merge-join.md",
+    "title": "Comparing SQL Join Strategies: Nested Loop, Hash Join, and Merge Join",
+    "tags": [
+      "java",
+      "coding",
+      "database",
+      "sql",
+      "programming"
+    ],
+    "excerpt": "How SQL query optimizers choose between Nested Loop, Hash Join, and Merge Join during parse tree planning, with real execution benchmarks.",
+    "date_iso": "2025-01-25",
+    "date_short": "Jan 2025",
+    "date_display": "Jan 25, 2025",
+    "reading_minutes": 4,
+    "medium_url": "https://arshad404.medium.com/nested-loop-hash-and-merge-join-usage-during-optimiser-phase-for-parse-tree-benchmarking-a5a04b782d9c"
+  }
+]

@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Comparing SQL Join Strategies: Nested Loop, Hash Join, and Merge Join — Mohammad Arshad</title>
+  <meta name="description" content="How SQL query optimizers choose between Nested Loop, Hash Join, and Merge Join during parse tree planning, with real execution benchmarks." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500&family=Newsreader:opsz,wght@6..72,400;6..72,500&display=swap" />
+  <link rel="stylesheet" href="../style.css" />
+</head>
+<body>
+  <header class="site-header">
+    <div class="wrap header-row">
+      <a class="brand" href="../">Mohammad Arshad</a>
+      <nav class="site-nav" aria-label="Primary">
+        <a href="../#work">Work</a>
+        <a href="../#skills">Skills</a>
+        <a href="./" class="active">Blogs</a>
+        <a href="../#experience">Experience</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <article>
+      <div class="article-head">
+        <div class="article-meta">
+          <span>Jan 25, 2025</span>
+          <span>·</span>
+          <span>4 min read</span>
+          <span>·</span>
+          <span>/blog/sql-joins-nested-loop-hash-merge-join.md · <a href="https://arshad404.medium.com/nested-loop-hash-and-merge-join-usage-during-optimiser-phase-for-parse-tree-benchmarking-a5a04b782d9c" target="_blank" rel="noopener">Originally on Medium ↗</a></span>
+        </div>
+        <h1>Comparing SQL Join Strategies: Nested Loop, Hash Join, and Merge Join</h1>
+        <div class="article-tags"><a class="article-tag" href="./?tag=java">#java</a><a class="article-tag" href="./?tag=coding">#coding</a><a class="article-tag" href="./?tag=database">#database</a><a class="article-tag" href="./?tag=sql">#sql</a><a class="article-tag" href="./?tag=programming">#programming</a></div>
+      </div>
+
+      <div class="prose">
+        <h2>Comparing SQL Join Strategies</h2>
+<p>Same blog I have explained more in this youtube video, if you are a video person please consider watching this video.</p>
+<p>In this blog, we will explore the three fundamental SQL join types — Nested Loop Join, Hash Join, and Merge Join — through a practical demonstration. We’ll set up a PostgreSQL database using Docker, create example tables, populate them with data, and run queries to compare the performance of each join type. Let’s dive in!</p>
+<p>Little backgroud, Join Types are used in the optimiser phase. When you give the query, it is parsed by the parser and parser passed it to the Optimiser and Optimiser work is to choose the right join type for the query.</p>
+<p>https://youtu.be/ZDAd6_HxF2k</p>
+<h2>Results of the below benchmarking result</h2>
+<p>Here are the execution times for each join type:</p>
+<ul><li>Nested Loop Joins: 950.50 ms</li></ul>
+<ul><li>Merge Join: 921.93 ms</li></ul>
+<ul><li>Hash Join: 611.54 ms</li></ul>
+<h2>Prerequisites</h2>
+<p>Before starting, ensure you have Docker installed on your machine. If not, you can download it from Docker’s official site.</p>
+<h2>Setting Up the Environment</h2>
+<p>Run a PostgreSQL container:</p>
+<pre><code class="language-docker run --name postgres-demo -e POSTGRES_PASSWORD=postgres -d -p 5432:5432 postgres"></code></pre>
+<p>Access the PostgreSQL instance:</p>
+<pre><code class="language-docker exec -it postgres-demo psql -U postgres"></code></pre>
+<p>Create the required tables:</p>
+<pre><code class="language-CREATE TABLE employees (     id SERIAL PRIMARY KEY,     name TEXT NOT NULL,     department_id INT );  CREATE TABLE departments (     id SERIAL PRIMARY KEY,     name TEXT NOT NULL );"></code></pre>
+<p>Insert sample data:</p>
+<pre><code class="language-Insert departments INSERT INTO departments (name) SELECT &#x27;Department &#x27; || generate_series(1, 5);  -- Insert employees INSERT INTO employees (name, department_id) SELECT &#x27;Employee &#x27; || generate_series(1, 10000), (random() * 5 + 1)::INT;"></code></pre>
+<p>Now, we have a departments table with 5 entries and an employees table with 10,000 entries, each associated with a random department.</p>
+<h2>Benchmarking Different Join Types</h2>
+<p>PostgreSQL uses different strategies to execute joins based on query requirements, table size, and configuration settings. Let’s analyze each join type in detail.</p>
+<h2>1. Nested Loop Join</h2>
+<p>Configuration:</p>
+<pre><code class="language-SET enable_hashjoin = off;">SET enable_mergejoin = off;</code></pre>
+<p>Query Execution:</p>
+<pre><code class="language-EXPLAIN ANALYZE">SELECT e.id, e.name, d.name
+FROM employees e
+JOIN departments d
+ON e.department_id = d.id;</code></pre>
+<h2>How It Works</h2>
+<ul><li>Iterates over each row in one table (outer table) and searches for matching rows in the other table (inner table).</li></ul>
+<ul><li>Suitable for smaller datasets or when indexes are available on the join condition.</li></ul>
+<p>Performance:</p>
+<ul><li>Nested loops have quadratic time complexity in the worst case.</li></ul>
+<ul><li>In this experiment, it performed slower compared to other join types due to the large number of rows.</li></ul>
+<h2>2. Hash Join</h2>
+<p>Configuration:</p>
+<pre><code class="language-SET enable_hashjoin = on;">SET enable_mergejoin = off;
+SET enable_nestloop = off;</code></pre>
+<p>Query Execution:</p>
+<pre><code class="language-EXPLAIN ANALYZE">SELECT e.id, e.name, d.name
+FROM employees e
+JOIN departments d
+ON e.department_id = d.id;</code></pre>
+<h2>How It Works</h2>
+<ul><li>Builds a hash table on the smaller table using the join condition.</li></ul>
+<ul><li>Scans the larger table and probes the hash table for matches.</li></ul>
+<ul><li>Ideal for large datasets without pre-sorted data.</li></ul>
+<p>Performance:</p>
+<ul><li>Hash Join was the fastest in this experiment due to efficient in-memory operations.</li></ul>
+<ul><li>Requires sufficient memory for the hash table; otherwise, performance may degrade.</li></ul>
+<h2>3. Merge Join</h2>
+<p>Configuration:</p>
+<pre><code class="language-SET enable_mergejoin = on;">SET enable_hashjoin = off;
+SET enable_nestloop = off;</code></pre>
+<p>Query Execution:</p>
+<pre><code class="language-EXPLAIN ANALYZE">SELECT e.id, e.name, d.name
+FROM employees e
+JOIN departments d
+ON e.department_id = d.id;</code></pre>
+<h2>How It Works</h2>
+<ul><li>Requires both tables to be sorted on the join key.</li></ul>
+<ul><li>Scans both tables sequentially and merges matching rows.</li></ul>
+<ul><li>Suitable for sorted datasets or queries involving range scans.</li></ul>
+<p>Performance:</p>
+<ul><li>Merge Join performed better than Nested Loop but was slower than Hash Join due to sorting overhead.</li></ul>
+<ul><li>Best for pre-sorted data or when an index can efficiently retrieve sorted rows.</li></ul>
+<h2>Comparative Analysis</h2>
+<p>Join TypeExecution TimeBest Use CaseNested Loop12.652 msSmall datasets or when indexes are available.Hash Join4.108 msLarge datasets with sufficient memory.Merge Join5.740 msSorted datasets or range-based conditions.</p>
+<h2>Key Takeaways</h2>
+<ul><li>Nested Loop Join is simple but can be inefficient for large datasets.</li></ul>
+<ul><li>Hash Join excels with larger datasets and is generally faster if memory allows.</li></ul>
+<ul><li>Merge Join is a balanced choice when dealing with sorted data.</li></ul>
+<h2>Conclusion</h2>
+<p>This experiment highlights how PostgreSQL selects join algorithms based on the query and dataset characteristics. Here’s a quick summary:</p>
+<ul><li>Nested Loop Joins: Suitable for small datasets and indexed lookups but slow for large tables.</li></ul>
+<ul><li>Hash Joins: Efficient for large, unsorted datasets.</li></ul>
+<ul><li>Merge Joins: Ideal for sorted datasets or queries that can leverage indexes.</li></ul>
+<p>By understanding these join types, you can optimize your queries and database design to achieve better performance. Try running these experiments on your own database to gain deeper insights into how join operations work!</p>
+<p>Please Clap, Follow &amp; Subscribe to my Youtube.</p>
+<h2>Thank you for being a part of the community</h2>
+<p>Before you go:</p>
+<ul><li>Be sure to clap and follow the writer ️👏️️</li></ul>
+<ul><li>Follow us: X | LinkedIn | YouTube | Newsletter | Podcast</li></ul>
+<ul><li>Check out CoFeed, the smart way to stay up-to-date with the latest in tech 🧪</li></ul>
+<ul><li>Start your own free AI-powered blog on Differ 🚀</li></ul>
+<ul><li>Join our content creators community on Discord 🧑🏻‍💻</li></ul>
+<ul><li>For more content, visit plainenglish.io + stackademic.com</li></ul>
+<p>Nested Loop, Hash , and Merge Join usage during Optimiser phase for parse tree &amp; Benchmarking was originally published in Stackademic on Medium, where people are continuing the conversation by highlighting and responding to this story.</p>
+      </div>
+    </article>
+  </main>
+
+  <footer class="wrap site-footer">
+    <a href="./">← All blog posts</a>
+    <a href="../">Back to portfolio</a>
+  </footer>
+</body>
+</html>

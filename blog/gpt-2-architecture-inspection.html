@@ -1,0 +1,286 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>GPT-2 Architecture Inspection: Parameter Tensors, Decoder Blocks, and Weight Tying — Mohammad Arshad</title>
+  <meta name="description" content="Architecture diagrams had given me a high-level picture of GPT-2. I wanted to connect that picture to the actual model loaded in Python: where are its embe…" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500&family=Newsreader:opsz,wght@6..72,400;6..72,500&display=swap" />
+  <link rel="stylesheet" href="../style.css" />
+</head>
+<body>
+  <header class="site-header">
+    <div class="wrap header-row">
+      <a class="brand" href="../">Mohammad Arshad</a>
+      <nav class="site-nav" aria-label="Primary">
+        <a href="../#work">Work</a>
+        <a href="../#skills">Skills</a>
+        <a href="./" class="active">Blogs</a>
+        <a href="../#experience">Experience</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <article>
+      <div class="article-head">
+        <div class="article-meta">
+          <span>Nov 16, 2026</span>
+          <span>·</span>
+          <span>15 min read</span>
+          <span>·</span>
+          <span>/blog/gpt-2-architecture-inspection.md · <a href="https://blog.stackademic.com/gpt-2-architecture-inspection-parameter-tensors-decoder-blocks-and-weight-tying-f0fdcc06383f" target="_blank" rel="noopener">Originally on Medium ↗</a></span>
+        </div>
+        <h1>GPT-2 Architecture Inspection: Parameter Tensors, Decoder Blocks, and Weight Tying</h1>
+        <div class="article-tags"><a class="article-tag" href="./?tag=machine-learning">#machine-learning</a><a class="article-tag" href="./?tag=large-language-models">#large-language-models</a><a class="article-tag" href="./?tag=gpt">#gpt</a><a class="article-tag" href="./?tag=transformers">#transformers</a><a class="article-tag" href="./?tag=llm">#llm</a></div>
+      </div>
+
+      <div class="prose">
+        <p>Architecture diagrams had given me a high-level picture of GPT-2. I wanted to connect that picture to the actual model loaded in Python: where are its embeddings, what does a decoder block contain, and which arrays hold the learned numbers?</p>
+<p>So I loaded the Hugging Face gpt2 checkpoint on my Mac and printed its named parameters. The output initially looked like a long list of implementation details. Following it in order turned out to be more useful than starting with the headline parameter count.</p>
+<h3>Loading the model and printing its parameters</h3>
+<p>I used PyTorch and Hugging Face Transformers. To reproduce the inspection independently, create a Python environment and install the packages:</p>
+<pre><code>python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install torch transformers</code></pre>
+<p>Use a Python version supported by the current packages. Save this as inspect_gpt2.py and run python inspect_gpt2.py. The first run needs an internet connection to download the checkpoint.</p>
+<pre><code>import torch
+import transformers
+from transformers import AutoModelForCausalLM
+
+model = AutoModelForCausalLM.from_pretrained(&quot;gpt2&quot;)
+model.eval()
+
+print(&quot;PyTorch:&quot;, torch.__version__)
+print(&quot;Transformers:&quot;, transformers.__version__)
+print(&quot;Device:&quot;, next(model.parameters()).device)
+print(&quot;Dtype:&quot;, next(model.parameters()).dtype)
+print(&quot;Vocabulary:&quot;, model.config.vocab_size)
+print(&quot;Blocks:&quot;, model.config.n_layer)
+print(&quot;Hidden width:&quot;, model.config.n_embd)
+print(&quot;Heads per block:&quot;, model.config.n_head)
+print()
+
+for name, parameter in model.named_parameters():
+    print(f&quot;{name:48} {str(tuple(parameter.shape)):18} &quot;
+          f&quot;{parameter.numel():&gt;12,}&quot;)
+
+print(&quot;Distinct parameter tensors:&quot;, len(list(model.parameters())))
+print(&quot;Scalar parameters:&quot;, sum(p.numel() for p in model.parameters()))
+print(&quot;Parameter-data bytes:&quot;,
+      sum(p.numel() * p.element_size() for p in model.parameters()))</code></pre>
+<p>On my Apple Silicon Mac, the model loaded on the <strong>CPU in float32</strong>. Apple’s MPS accelerator backend was available, but this code does not move the model to it. I was inspecting structure and storage, not benchmarking accelerator performance.</p>
+<p>The configuration described GPT-2 small: <strong>50,257 vocabulary entries, 12 decoder blocks, 768 hidden features, and 12 attention heads per block</strong>. The hidden width is the number of features representing each token inside the blocks, not the prompt length.</p>
+<p>The script prints each parameter’s name, shape and number of elements. It does not print all the learned values. model.eval() switches modules such as dropout to evaluation behaviour; it does not itself disable gradient recording. This script does not run a forward pass.</p>
+<h3>The first two rows: tokens and positions</h3>
+<p>The parameter listing began with:</p>
+<pre><code>transformer.wte.weight    (50257, 768)    38,597,376
+transformer.wpe.weight    (1024, 768)        786,432</code></pre>
+<p>These were the input embedding tables I had seen in architecture diagrams.</p>
+<p>wte is the <strong>token embedding table</strong>. A token is a vocabulary unit represented by an integer ID. That ID selects one of the table&#x27;s 50,257 rows, supplying a vector of 768 numbers. One lookup selects one row; it does not read the whole table.</p>
+<p>The shape also explains the element count: 50,257 × 768 = 38,597,376. This is one <strong>parameter tensor</strong>—one array—containing more than 38 million learned scalar parameters. Counting arrays and counting the numbers inside them are different operations.</p>
+<p>wpe is the <strong>position embedding table</strong>. It supplies another 768-number vector, selected by position. GPT-2 adds the token and position vectors element by element. Its 1,024 rows describe the configured position capacity, not the length of every input.</p>
+<p>That distinction helped separate parameters from <strong>activations</strong>. The tables are learned parameters. The vectors assembled for a particular prompt are computed activations; they change with the input and do not appear as extra entries in named_parameters().</p>
+<h3>Then the names started with h.0</h3>
+<p>After the embeddings, the output moved into a group of names sharing a prefix:</p>
+<pre><code>transformer.h.0.ln_1.weight          (768,)
+transformer.h.0.ln_1.bias            (768,)
+transformer.h.0.attn.c_attn.weight   (768, 2304)
+transformer.h.0.attn.c_attn.bias     (2304,)
+transformer.h.0.attn.c_proj.weight   (768, 768)
+transformer.h.0.attn.c_proj.bias     (768,)
+transformer.h.0.ln_2.weight          (768,)
+transformer.h.0.ln_2.bias            (768,)
+transformer.h.0.mlp.c_fc.weight      (768, 3072)
+transformer.h.0.mlp.c_fc.bias        (3072,)
+transformer.h.0.mlp.c_proj.weight    (3072, 768)
+transformer.h.0.mlp.c_proj.bias      (768,)</code></pre>
+<p><strong>h.0 identifies the first decoder block.</strong> The name is a module path: transformer contains a collection called h; entry 0 contains its own normalisation, attention and feed-forward modules. It is not attention head zero.</p>
+<p>A block is a processing stage, not an array. It takes token representations, transforms them, and passes the result onwards. This first block has two main stages: attention combines information from allowed token positions, and a feed-forward network transforms features at each position.</p>
+<p>The first two arrays, ln_1.weight and ln_1.bias, belong to <strong>LayerNorm</strong>. It normalises each token&#x27;s features, then applies a learned scale and shift. Both arrays have one entry per feature. Here, a parameter named weight is a scale vector—not a matrix projection.</p>
+<p>The next arrays belonged to attention. Before interpreting their larger shapes, I needed to make “weight plus bias” concrete.</p>
+<h3>What the weight and bias arrays actually do</h3>
+<p>A projection calculates learned weighted sums of input features and adds a bias. I wrote out a small arithmetic example to understand the operation. <strong>These numbers are illustrative, not GPT-2 checkpoint values or a replacement model architecture.</strong></p>
+<p>Suppose one token has two input features, and a projection produces three outputs:</p>
+<pre><code>Input x = [2, 3]
+
+Weight W = [[1, 0, -1],    shape (2, 3)
+            [2, 1,  1]]
+
+Bias b = [0.5, -0.5, 1]   shape (3,)</code></pre>
+<p>Each column of W supplies the weights for one output. Multiply the inputs by that column, sum the contributions, then add the corresponding bias:</p>
+<pre><code>output 1 = 2×1    + 3×2 + 0.5    = 8.5
+output 2 = 2×0    + 3×1 + (-0.5) = 2.5
+output 3 = 2×(-1) + 3×1 + 1      = 2
+
+Output y = [8.5, 2.5, 2]</code></pre>
+<p>The compact expression y = x @ W + b describes these calculations. The @ means matrix multiplication; the bias is added element by element.</p>
+<p>W is one learned array containing six numbers. The bias is another learned array containing three. Together they are <strong>two parameter tensors containing nine scalar parameters</strong>. The input and output are activations, not additional learned parameters.</p>
+<p>GPT-2’s attention projection uses the same calculation at larger dimensions: 768 input features, a (768, 2304) weight matrix, and a (2304,) bias.</p>
+<p>Why 2,304 outputs? Because 2304 = 3 × 768. The combined projection produces the <strong>query, key and value</strong> representations together, then splits them:</p>
+<pre><code>768 input features
+        ↓ combined projection
+2,304 output features
+        ↓ split
+Q: 768       K: 768       V: 768</code></pre>
+<p>Queries and keys determine attention scores between allowed positions; values supply the information combined according to those scores. The inspection shows where those representations come from, without deriving the full attention algorithm here.</p>
+<p>Each representation is divided into twelve heads of width 64: 12 × 64 = 768. This reshaping does not create twelve copies of the parameter matrix.</p>
+<p>One implementation detail mattered when reading the shapes: these GPT-2 projections use Hugging Face’s Conv1D class. Here it implements matrix multiplication plus bias, not a sliding convolution over token positions. It stores weights as (input features, output features). Standard PyTorch nn.Linear stores them in the opposite orientation. I could not interpret a shape safely without checking the module using it.</p>
+<h3>Following attention into the feed-forward network</h3>
+<p>Back in the printed rows, attn.c_proj had a (768, 768) weight matrix and a (768,) bias. After attention combines information and merges the heads, this projection returns the result to the block&#x27;s main feature stream.</p>
+<p>Then came ln_2, a second LayerNorm, followed by two feed-forward projections:</p>
+<pre><code>mlp.c_fc.weight      (768, 3072)
+mlp.c_proj.weight    (3072, 768)</code></pre>
+<p><strong>MLP</strong> means multilayer perceptron; here it is the block’s feed-forward network. The first projection expands each token’s features from 768 to 3,072. A nonlinear activation function, <strong>GeLU</strong>, sits between the projections. The second contracts the result to 768.</p>
+<p>The return to 768 features is important: a <strong>residual connection</strong> adds the earlier feature stream to the transformed result. The shapes must match for that addition.</p>
+<p>Putting the first block together gave me a more useful view than the names alone:</p>
+<p>This also exposed a limit of the parameter table: GeLU and residual addition do not have learned arrays, so they cannot be reconstructed merely by counting parameter rows. Dropout has no learned arrays either. Printing the module structure reveals more operations:</p>
+<pre><code>print(model.transformer.h[0])</code></pre>
+<p>A parameter list is an inventory of learned arrays, not the complete execution graph. Likewise, attn.c_proj and mlp.c_proj share a short name but are different modules with different parameters—their parent paths matter.</p>
+<h3>The same pattern appeared from h.1 to h.11</h3>
+<p>After the twelve rows under h.0, the Python output repeated the pattern under h.1, then h.2, continuing through h.11:</p>
+<pre><code>transformer.h.0.ln_1.weight
+... the remaining arrays for block 0 ...
+transformer.h.1.ln_1.weight
+... the remaining arrays for block 1 ...
+...
+transformer.h.11.ln_1.weight
+... the remaining arrays for block 11 ...</code></pre>
+<p>That is where the twelve blocks became visible in the actual listing. Indexing starts at zero, so h.0 through h.11 gives twelve blocks.</p>
+<p><strong>Why twelve?</strong> It is an architecture choice for GPT-2 small, not a number calculated from the input prompt. The blocks are stacked sequentially: block 0’s output becomes block 1’s input, and so on. They repeat the structure, not the learned values.</p>
+<pre><code>Token + position embeddings
+           ↓
+        Block 0
+           ↓
+        Block 1
+           ↓
+          ...
+           ↓
+        Block 11
+           ↓
+Final normalisation → vocabulary scores</code></pre>
+<p>Having understood the first group, I did not need to read eleven near-identical groups line by line. The repeated shapes showed the model’s depth without requiring me to inspect every individual weight.</p>
+<h3>At the end: final normalisation and a shared output head</h3>
+<p>After h.11, the listing ended with:</p>
+<pre><code>transformer.ln_f.weight    (768,)
+transformer.ln_f.bias      (768,)</code></pre>
+<p>This is the final LayerNorm. Each position still has 768 features afterwards. The <strong>language-model head</strong>, lm_head, converts those features into 50,257 vocabulary scores, called <strong>logits</strong>. Softmax can turn logits into probabilities for selecting a token.</p>
+<p>But why was there no separate lm_head.weight row?</p>
+<p>GPT-2 <strong>ties its output weights to the input token embeddings</strong>. They reference the same parameter object. I checked it directly:</p>
+<pre><code>print(model.lm_head.weight is model.transformer.wte.weight)
+# True</code></pre>
+<p>That one (50257, 768) matrix has two uses:</p>
+<p>One learned matrix (50,257 × 768) can be used as Input embedding (select a row by token ID) or as a Output projection (use final features to produce vocabulary scores)</p>
+<p>For output, the final feature vectors are multiplied by the matrix’s transpose. The input lookup and output projection reuse the same values through different operations.</p>
+<p>PyTorch’s default named_parameters() omits duplicate parameter objects. The array was already listed as transformer.wte.weight, so it did not appear again under the output head. The head exists; its weight is shared.</p>
+<h3>Weight tying: one learned matrix, two different uses</h3>
+<p>The shared-weight check returned True, but I wanted to see what that meant in an actual prediction. I used the prompt <strong>“The cat sat”</strong> and followed the embedding table from reading the input to scoring its possible continuation.</p>
+<h3>Reading the prompt: three known words, three selected rows</h3>
+<p>GPT-2 tokenises this particular prompt into three tokens. The leading spaces in the last two tokens are part of their vocabulary entries:</p>
+<pre><code>Text token       Token ID       Embedding-table row selected
+&quot;The&quot;               464         E[464]
+&quot; cat&quot;             3797         E[3797]
+&quot; sat&quot;             3332         E[3332]</code></pre>
+<p>E is the token embedding matrix, model.transformer.wte.weight. Each selected row contains 768 learned feature values. At this stage, there is no question about which token to choose: the prompt already supplies the IDs. The lookup simply retrieves their vectors.</p>
+<p>GPT-2 adds position information and processes those vectors through its twelve blocks and final normalisation. The resulting vector at the last position represents the processed prefix <strong>“The cat sat”</strong>, not merely the original embedding of &quot; sat&quot;. Its job at the output is to help predict what comes next.</p>
+<h3>Completing the sentence: the same table becomes the vocabulary scorer</h3>
+<p>Now consider plausible continuations:</p>
+<pre><code>The cat sat on ...
+The cat sat in ...
+The cat sat down ...</code></pre>
+<p>Those possible next tokens also have rows in the very same embedding table: &quot; on&quot; is row 319, &quot; in&quot; is row 287, and &quot; down&quot; is row 866. They did not need to occur in the prompt to be considered as outputs.</p>
+<p>To score &quot; on&quot;, GPT-2 takes the final 768-feature vector and calculates a <strong>dot product</strong> with row 319. A dot product multiplies matching feature values and sums all 768 products. It repeats that calculation for every vocabulary row:</p>
+<pre><code>Final vector for “The cat sat” · E[319] → score for “ on”
+Final vector for “The cat sat” · E[287] → score for “ in”
+Final vector for “The cat sat” · E[866] → score for “ down”
+...and the other vocabulary entries</code></pre>
+<p>I measured these results on CPU in float32. The table shows rounded output logits and the probabilities obtained by applying softmax over <strong>all 50,257 scores</strong>, not just these five:</p>
+<p>The negative scores are not negative probabilities. Logits are unnormalised scores; their differences determine the softmax probabilities. Here &quot; on&quot; has the largest score—it is the least negative—and would be selected by greedy decoding. Sampling could choose a different continuation. These are measured predictions, not a claim that GPT-2 always generates the same continuation under every setup.</p>
+<p>This made the sharing concrete: <strong>the table used to retrieve vectors for input tokens also supplies the rows used to score candidate output tokens</strong>. We do not reuse only the three selected input rows; output scoring considers the entire vocabulary.</p>
+<h3>Why the transpose appears</h3>
+<p>Writing every dot product separately would be cumbersome. Matrix multiplication performs them together:</p>
+<pre><code>Final prompt vector      Embedding table transposed      All next-token scores
+   (1, 768)          @          (768, 50257)          →      (1, 50257)</code></pre>
+<p>The important point is that <strong>the </strong><strong>(1, 768) vector is not the embedding of </strong><strong>&quot; on&quot;</strong>. For the prompt “The cat sat,” it is the final representation at the &quot; sat&quot; position, after GPT-2 has processed that position using the preceding context. At this point, the next token has not been selected—we do not yet know whether it will be &quot; on&quot;, &quot; in&quot; or something else. Multiplying this context-dependent vector by the full transposed embedding table produces (1, 50257): one row containing a separate score for every vocabulary token. The score for &quot; on&quot; is just one entry in that row. Only afterwards can greedy decoding select the highest-scoring token, or sampling select from the resulting probability distribution. If we multiplied by only &quot; on&quot;&#x27;s column, shape (768, 1), we would get just its single score, shape (1, 1)—but the output head evaluates all vocabulary columns together.</p>
+<p>The expression is h @ E.T, where h is that final context-dependent feature vector and .T transposes E. Transposing makes each vocabulary row a column so that multiplication calculates one score per token. It does not create another independently learned matrix, and it does not reverse the input lookup.</p>
+<p>The model is not recovering &quot; sat&quot; from its original embedding. The decoder has transformed the prompt into a context-dependent vector; output scoring uses that vector to predict the <strong>next</strong> token.</p>
+<h3>Reproducing the check</h3>
+<p>This code can be run independently after installing PyTorch and Transformers. It uses the verified GPT-2 token IDs for this specific prompt, so tokenisation is not an additional dependency of the experiment:</p>
+<pre><code>import torch
+from transformers import AutoModelForCausalLM
+model = AutoModelForCausalLM.from_pretrained(&quot;gpt2&quot;).eval()
+# GPT-2 token IDs for &quot;The&quot;, &quot; cat&quot;, &quot; sat&quot;, respectively.
+input_ids = torch.tensor([[464, 3797, 3332]])
+with torch.no_grad():
+    result = model(input_ids, output_hidden_states=True, use_cache=False)
+    h = result.hidden_states[-1][0, -1]  # Last position, after final LayerNorm
+    E = model.transformer.wte.weight
+    manual_scores = h @ E.T
+    model_scores = result.logits[0, -1]
+    probabilities = model_scores.softmax(dim=-1)
+print(&quot;Same parameter:&quot;, E is model.lm_head.weight)
+print(&quot;Scores agree:&quot;, torch.allclose(
+    manual_scores, model_scores, atol=1e-3, rtol=1e-5))
+for token_id, label in [(319, &quot; on&quot;), (287, &quot; in&quot;), (866, &quot; down&quot;)]:
+    print(repr(label),
+          &quot;logit:&quot;, round(model_scores[token_id].item(), 4),
+          &quot;probability:&quot;, round(probabilities[token_id].item(), 4))</code></pre>
+<p>Both checks returned True. Minor numerical differences can occur because matrix kernels accumulate floating-point operations differently. The token IDs above are specific to GPT-2&#x27;s vocabulary; other models may use different IDs.</p>
+<h3>Why share the matrix?</h3>
+<p>Without tying, an output matrix of this shape would add another <strong>38,597,376 learned numbers</strong>, approximately <strong>147.24 MiB in float32</strong>. Sharing avoids that additional parameter allocation. It does not eliminate the output-scoring calculation or the memory used by its results.</p>
+<p>During training, both uses contribute gradients to the same parameter: its role in representing input tokens and its role in scoring targets. Backpropagation combines those contributions, and the optimizer updates the shared matrix — not two independent matrices that must later be synchronised.</p>
+<p>For me, that was a more useful interpretation of weight tying than merely noticing two equal shapes: <strong>one learned vocabulary matrix connects how GPT-2 represents incoming tokens with how it scores possible continuations.</strong> Other architectures may choose separate input and output weights.</p>
+<h3>Now the totals had an explanation</h3>
+<p>Only after following the listing did I return to the totals. First I counted <strong>arrays</strong>, not the numbers inside them.</p>
+<p>Each block had six parameterised operations with two learned arrays apiece:</p>
+<p>The two twelves are a coincidence: twelve processing blocks, each containing twelve learned arrays in this implementation. A model with 24 blocks of the same structure would contain 24 × 12 = 288 arrays inside its blocks.</p>
+<p>The full count now followed directly from the output:</p>
+<pre><code>Token embedding table                    1 array
+Position embedding table                 1 array
+12 blocks × 12 arrays                  144 arrays
+Final LayerNorm scale + shift             2 arrays
+                                       ───
+                                       148 distinct parameter tensors</code></pre>
+<p>The tied output head adds no new distinct array. Allowing duplicate names makes the alias visible:</p>
+<pre><code>print(len(list(model.named_parameters())))
+# 148</code></pre>
+<pre><code>print(len(list(model.named_parameters(remove_duplicate=False))))
+# 149</code></pre>
+<p>Next I counted the <strong>scalar parameters inside</strong> those arrays. For example, the combined Q/K/V weight and bias contribute 768 × 2304 + 2304 = 1,771,776 numbers. Applying that arithmetic to the printed shapes gives:</p>
+<pre><code>One block:
+  Two LayerNorms: 2 × (768 + 768)                3,072
+  QKV projection: 768 × 2304 + 2304          1,771,776
+  Attention output: 768 × 768 + 768           590,592
+  MLP expansion: 768 × 3072 + 3072           2,362,368
+  MLP contraction: 3072 × 768 + 768          2,360,064
+                                           ---------
+                                           7,087,872</code></pre>
+<pre><code>Whole model:
+  Token embeddings                        38,597,376
+  Position embeddings                     786,432
+  Twelve blocks: 12 × 7,087,872           85,054,464
+  Final LayerNorm                         1,536
+                                          -----------
+                                          124,439,808</code></pre>
+<p>So 148 arrays contain 124,439,808 learned numbers. There is no contradiction between the two counts.</p>
+<p>Each float32 value occupies four bytes, giving 124,439,808 × 4 = 497,759,232 bytes of numeric parameter data: approximately <strong>497.76 MB</strong> or <strong>474.70 MiB</strong>. MB divides by 1,000,000; MiB divides by 1,048,576.</p>
+<p>That is not total process memory. It excludes working activations, any KV cache retained during generation, non-parameter buffers and runtime overhead. Halving the bytes per parameter would halve this particular storage term; it would not, by itself, prove faster inference on my hardware.</p>
+<h3>What this inspection changed for me</h3>
+<p>The output became manageable when I stopped treating it as a flat list. I could follow the embeddings, understand one block, recognise its repetition, and then account for the final normalisation and shared output weights.</p>
+<p>I did not need to read 124 million values or memorise every abbreviation. I needed to connect the parameter paths to the computations using them.</p>
+<p>This was not an explanation of every transformer operation, nor a performance experiment. It gave me something more specific: a concrete map between a loaded GPT-2 model and its architecture and a way to verify the headline numbers rather than just repeat them.</p>
+<p>Thanks for reading, about me:</p>
+<ul><li>mailtoarshad97@gmail.com</li><li>https://www.linkedin.com/in/arshad404/</li></ul>
+<p><a href="https://blog.stackademic.com/gpt-2-architecture-inspection-parameter-tensors-decoder-blocks-and-weight-tying-f0fdcc06383f" target="_blank" rel="noopener">GPT-2 Architecture Inspection: Parameter Tensors, Decoder Blocks, and Weight Tying</a> was originally published in <a href="https://blog.stackademic.com" target="_blank" rel="noopener">Stackademic</a> on Medium, where people are continuing the conversation by highlighting and responding to this story.</p>
+      </div>
+    </article>
+  </main>
+
+  <footer class="wrap site-footer">
+    <a href="./">← All blog posts</a>
+    <a href="../">Back to portfolio</a>
+  </footer>
+</body>
+</html>
