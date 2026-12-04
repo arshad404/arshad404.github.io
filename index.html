@@ -198,9 +198,10 @@
         <h2>Technical skills</h2>
         <dl class="rows rows-wide">
           <div><dt class="label">Languages</dt><dd>Go, Java, Rust, Python, Scala, JavaScript, C/C++</dd></div>
-          <div><dt class="label">Backend &amp; Data</dt><dd>Spring Boot, gRPC / Protobuf, Apache Kafka, Apache Flink, Apache Beam, Gin, Dropwizard, Node.js</dd></div>
-          <div><dt class="label">Storage &amp; Search</dt><dd>Redis, Google Spanner, ScyllaDB / Cassandra, ClickHouse, BigQuery, OpenSearch, PostgreSQL</dd></div>
-          <div><dt class="label">Cloud &amp; Infra</dt><dd>AWS (Floci, EC2, SQS), GCP, Kubernetes, Docker, OpenTelemetry, Grafana, Airflow, Spinnaker, CI/CD</dd></div>
+          <div><dt class="label">Backend &amp; Data</dt><dd>Spring Boot, gRPC / Protobuf, Apache Kafka, RabbitMQ, Apache Flink, Apache Beam, Gin, Mux, Dropwizard, Play Framework, Node.js</dd></div>
+          <div><dt class="label">Storage &amp; Search</dt><dd>Redis, Google Spanner, BigTable, ScyllaDB / Cassandra, ClickHouse, BigQuery, OpenSearch, Elasticsearch, RDBMS / PostgreSQL</dd></div>
+          <div><dt class="label">Cloud &amp; Infra</dt><dd>AWS (Floci, EC2, SQS), GCP (Pub/Sub, Dataflow), Kubernetes, Ingress, Docker, OpenTelemetry, Grafana, Airflow, Spinnaker, Jenkins, GitHub Actions</dd></div>
+          <div><dt class="label">Frontend</dt><dd>HTML, CSS, ReactJS</dd></div>
         </dl>
       </div>
     </section>
@@ -252,23 +253,57 @@
         <ul class="exp-list">
           <li>
             <div class="job"><strong>Atlassian · Software Engineer (Search Platform)</strong><span class="label">2026 – Present</span></div>
-            <p class="job-note">Unified Spring Boot stack retiring Dropwizard (48%→91% deploys, −77% CI); JVM right-sizing (−58% tail latency, ~$157K/yr saved); introduced Floci over LocalStack with 2 merged SQS PRs.</p>
+            <div class="job-meta">Bangalore, India</div>
+            <ul class="job-points">
+              <li>Delivered a unified <strong>Spring Boot</strong> stack retiring EOL Dropwizard across 50+ engineers; resolved Guice circular dependencies and initialization ordering, raising Spinnaker deployment success from <strong>48% to 91%</strong> and cutting CI build time <strong>77% (24m → 9m)</strong>.</li>
+              <li>Led <strong>Memory Right-Sizing</strong> end-to-end: cut JVM heap <strong>54% (24 GB → 10 GB)</strong> and active threads <strong>60% (~6,200 → ~2,500)</strong>, downsizing EC2 instances for <strong>~$157K/year</strong> savings, <strong>30.6%</strong> lower CPM, and <strong>58% lower tail latency</strong> with 0 HOTs.</li>
+              <li>Introduced <strong>Floci</strong> in place of LocalStack for local AWS emulation (~24ms startup, ~13 MiB RAM, ~90 MB image) and contributed two merged upstream SQS PRs (<a href="https://github.com/floci-io/floci/pull/7525" target="_blank" rel="noopener">#7525</a>, <a href="https://github.com/floci-io/floci/pull/7578" target="_blank" rel="noopener">#7578</a>).</li>
+              <li>Caught a fleet-wide JVM fast-throw GC regression in review, added Gradle lockfile pre-commit checks, suppressed BouncyCastle log noise (166K logs/30m) with a <code>RateLimitedLogger</code>, and authored a Distributed Tracing RFC (FDS → OpenSearch).</li>
+            </ul>
           </li>
           <li>
-            <div class="job"><strong>PhonePe · Software Engineer (Fund Transfer Platform)</strong><span class="label">Oct 2024 – 2026</span></div>
-            <p class="job-note">Scaled FTP for 6.5M+ daily merchants with immutable RBI audit trails, multi-tenancy migration, T+1→T reconciliation, and Airflow DAG recovery (−50% tickets).</p>
+            <div class="job"><strong>PhonePe · Software Engineer</strong><span class="label">Oct 2024 – 2026</span></div>
+            <div class="job-meta">Bangalore, India</div>
+            <ul class="job-points">
+              <li>Enhanced the <strong>Fund Transfer Platform (FTP)</strong> disbursing funds to <strong>6.5M+ merchants daily</strong> with high reliability and regulatory compliance.</li>
+              <li>Accelerated transaction reconciliation from <strong>T+1 to same-day (T)</strong> for faster merchant settlements.</li>
+              <li>Spearheaded the <strong>single-tenant to multi-tenant migration</strong> of FTP and engineered a centralized immutable, tamper-proof auditing library for RBI compliance.</li>
+              <li>Automated sidelined transaction routing via <strong>Airflow DAGs</strong> and built real-time monitoring dashboards, cutting <strong>support tickets by 50%</strong>.</li>
+            </ul>
           </li>
           <li>
             <div class="job"><strong>Gemini · Software Engineer (ADF-2)</strong><span class="label">Mar 2024 – Aug 2024</span></div>
-            <p class="job-note">Built fraud Event Management System (15d → 1d investigation) and automated Crypto Withdrawal Ban Support System (52d → 7d compliance).</p>
+            <div class="job-meta">Gurgaon, India</div>
+            <ul class="job-points">
+              <li>Built an <strong>Event Management System</strong> ingesting fraud-related microservice events via scalable APIs and message queues with Retool visibility, reducing fraud investigation timelines from <strong>15 days to 1 day</strong>.</li>
+              <li>Built an automated <strong>Crypto Withdrawal Ban Support System</strong> using internal APIs and scheduling workflows, cutting compliance ticket resolution from <strong>52 days to 7 days</strong>.</li>
+            </ul>
           </li>
           <li>
-            <div class="job"><strong>ShareChat · SDE I → SDE II (Platform Team)</strong><span class="label">Dec 2021 – Mar 2024</span></div>
-            <p class="job-note">Built 2M+ RPS / 400M+ MAU systems; saved $700K/mo in ingestion; cut Auth P99 50ms→1ms; led REST→gRPC &amp; OpenTelemetry upgrades. Awarded Value Champion.</p>
+            <div class="job"><strong>ShareChat · Software Development Engineer I → II (Promotion)</strong><span class="label">Dec 2021 – Mar 2024</span></div>
+            <div class="job-meta">Bangalore, India · Platform Team (ShareChat, Moj &amp; TakaTak)</div>
+            <ul class="job-points">
+              <li>Built core platform systems handling <strong>2M+ RPS</strong> and serving <strong>400M+ MAUs</strong> with high availability and observability.</li>
+              <li>Re-architected a high-throughput ingestion service from microservices to monolith, achieving <strong>$700K/month</strong> infrastructure cost savings while preserving SLAs.</li>
+              <li>Cut Auth service <strong>P99 latency from 50ms to 1ms</strong> (Redis caching + Spanner conditional short-circuiting) and re-architected the splash screen API in Go (<strong>P99 400ms → 180ms</strong>, <strong>50% infra cost reduction</strong>).</li>
+              <li>Upgraded observability from OpenTracing to <strong>OpenTelemetry</strong> (<strong>−2ms</strong> per-request latency + auto-instrumentation); built centralized logging (FluentBit, Kafka, Elasticsearch) and real-time tracing (Apache Flink, Kafka, Grafana).</li>
+              <li>Led the org-wide <strong>REST → gRPC</strong> migration with a Central Protobuf Contract Library, breaking-change checks, and automated multi-language SDK generation; built distributed <strong>DAU/MAU tracking</strong> (Go/Node.js/Java SDKs → GCP Pub/Sub → Apache Beam/Dataflow → BigQuery).</li>
+              <li>Piloted a unified <strong>API Gateway</strong> for Moj &amp; ShareChat, implemented driver-layer circuit breakers and an org-wide resilience framework, and tuned Kubernetes HA rollouts and P95/P99/P99.99 latency regressions.</li>
+            </ul>
           </li>
           <li>
-            <div class="job"><strong>DLT Labs · Software Engineer</strong><span class="label">Oct 2020 – Dec 2021</span></div>
-            <p class="job-note">Org-wide microservice logging &amp; multi-tenant resource allocation architecture.</p>
+            <div class="job"><strong>DLT Labs · Software Engineer / Assistant Manager</strong><span class="label">Oct 2020 – Dec 2021</span></div>
+            <div class="job-meta">Noida, India</div>
+            <ul class="job-points">
+              <li>Built an org-wide microservice logging system to accelerate production debugging and transformed single-tenant services into a <strong>multi-tenant architecture</strong> with a custom resource allocation algorithm.</li>
+            </ul>
+          </li>
+          <li>
+            <div class="job"><strong>WERP ORG · Intern</strong><span class="label">Mar 2019 – May 2019</span></div>
+            <div class="job-meta">Remote</div>
+            <ul class="job-points">
+              <li>Built an activity-tracking dashboard and improved platform onboarding workflows.</li>
+            </ul>
           </li>
         </ul>
       </div>
@@ -276,12 +311,12 @@
 
     <section class="section" id="about">
       <div class="wrap">
-        <h2>Honors &amp; education</h2>
+        <h2>Honors</h2>
         <ul class="papers">
-          <li><strong>Value Champion Award</strong> (Ownership, Integrity &amp; Speed) — ShareChat</li>
-          <li>Technical Writer at <em>JavaScript in Plain English</em> — <strong>2M+ monthly reads</strong></li>
-          <li><strong>TCS CodeVita 8.0</strong> Rank 436 / 55,000 · 4★ CodeChef · 4th in IPEC Techathlon'18</li>
-          <li><strong>B.Tech in Computer Science &amp; Engineering</strong> — Dr. A.P.J. Abdul Kalam University (2016–2020)</li>
+          <li>Awarded <strong>Value Champion of Ownership, Integrity and Speed</strong> at ShareChat</li>
+          <li>Technical Writer at <em>JavaScript in Plain English</em> with <strong>2M+ monthly reads</strong></li>
+          <li>Secured <strong>Rank 436 / 55,000</strong> in TCS CodeVita 8.0 (2019)</li>
+          <li>Achieved a <strong>4★ badge</strong> on CodeChef and <strong>4th rank</strong> in IPEC Techathlon'18 among 60 teams</li>
         </ul>
       </div>
     </section>
