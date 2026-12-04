@@ -286,7 +286,7 @@ def render_post_page(post: dict[str, Any], body_html: str) -> str:
     medium_link = ""
     if post.get("medium_url"):
         medium_link = (
-            f' · <a href="{html.escape(post["medium_url"])}" target="_blank" rel="noopener">'
+            f' <span>·</span> <a href="{html.escape(post["medium_url"])}" target="_blank" rel="noopener">'
             f'Originally on Medium ↗</a>'
         )
     return f"""<!doctype html>
@@ -320,9 +320,7 @@ def render_post_page(post: dict[str, Any], body_html: str) -> str:
         <div class="article-meta">
           <span>{html.escape(post["date_display"])}</span>
           <span>·</span>
-          <span>{post["reading_minutes"]} min read</span>
-          <span>·</span>
-          <span>/blog/{html.escape(post["filename"])}{medium_link}</span>
+          <span>{post["reading_minutes"]} min read</span>{medium_link}
         </div>
         <h1>{html.escape(post["title"])}</h1>
         <div class="article-tags">{tags_html}</div>
@@ -393,7 +391,7 @@ def render_blog_index(posts: list[dict[str, Any]]) -> str:
   <main class="wrap">
     <div class="blog-page-head">
       <h1>Blogs</h1>
-      <p>Engineering notes auto-published from <code>/blog/*.md</code>.</p>
+      <p>Technical deep dives on distributed systems, JVM internals, databases, and ML architectures.</p>
       <input class="search-input" id="blog-search" type="search" placeholder="Search posts by title or topic…" aria-label="Search blog posts" />
       <div class="blog-controls" id="tag-filters">
         {"".join(tag_buttons)}
@@ -409,7 +407,7 @@ def render_blog_index(posts: list[dict[str, Any]]) -> str:
 
   <footer class="wrap site-footer">
     <a href="../">← Back to portfolio</a>
-    <span>{len(posts)} posts indexed from /blog/</span>
+    <span>{len(posts)} posts</span>
   </footer>
 
   <script>
