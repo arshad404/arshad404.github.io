@@ -242,7 +242,6 @@
               <li>Delivered a unified <strong>Spring Boot</strong> stack retiring EOL Dropwizard across 50+ engineers; resolved Guice circular dependencies and initialization ordering, raising Spinnaker deployment success from <strong>48% to 91%</strong> and cutting CI build time <strong>77% (24m → 9m)</strong>.</li>
               <li>Led <strong>Memory Right-Sizing</strong> end-to-end: cut JVM heap <strong>54% (24 GB → 10 GB)</strong> and active threads <strong>60% (~6,200 → ~2,500)</strong>, downsizing EC2 instances for <strong>~$157K/year</strong> savings, <strong>30.6%</strong> lower CPM, and <strong>58% lower tail latency</strong> with 0 HOTs.</li>
               <li>Introduced <strong>Floci</strong> in place of LocalStack for local AWS emulation (~24ms startup, ~13 MiB RAM, ~90 MB image) and contributed two merged upstream SQS PRs (<a href="https://github.com/floci-io/floci/pull/7525" target="_blank" rel="noopener">#7525</a>, <a href="https://github.com/floci-io/floci/pull/7578" target="_blank" rel="noopener">#7578</a>).</li>
-              <li>Caught a fleet-wide JVM fast-throw GC regression in review, added Gradle lockfile pre-commit checks, suppressed BouncyCastle log noise (166K logs/30m) with a <code>RateLimitedLogger</code>, and authored a Distributed Tracing RFC (FDS → OpenSearch).</li>
             </ul>
           </li>
           <li>
